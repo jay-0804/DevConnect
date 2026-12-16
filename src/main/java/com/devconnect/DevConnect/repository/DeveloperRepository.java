@@ -59,6 +59,10 @@ public interface DeveloperRepository extends JpaRepository<Developer, Long> {
      */
     Optional<Developer> findByPhoneNumber(String phoneNumber);
 
+    Optional<Developer> findByLinkedInURL(String linkedInURL);
+
+    Optional<Developer> findByGithubInURL(String githubInURL);
+
     /**
      * Custom JPQL query for skill-based search.
      * JPQL (Java Persistence Query Language) uses entity class names and field names,
@@ -70,8 +74,14 @@ public interface DeveloperRepository extends JpaRepository<Developer, Long> {
      *   - Filters where skill name matches (case insensitive)
      */
     @Query("SELECT DISTINCT d FROM Developer d JOIN d.skills s" +
-            " WHERE LOWER(s) = LOWER(:skillName)")
+            " WHERE LOWER(s.name) = LOWER(:skillName)")
     List<Developer> findDevelopersBySkill(@Param("skillName") String skill);
+
+    @Query("SELECT DISTINCT d FROM Developer d JOIN d.skills s" +
+            " WHERE LOWER(s.name) = LOWER(:skillName)" +
+            " AND LOWER(d.name) LIKE LOWER(CONCAT('%', :name, '%'))")
+    List<Developer> findDevelopersBySkillAndName(@Param("skillName") String skill,
+                                                 @Param("name") String name);
 
     /**
      * Derived Query : SELECT * FROM developers WHERE email = ? OR phone_number = ?
@@ -83,7 +93,7 @@ public interface DeveloperRepository extends JpaRepository<Developer, Long> {
 
     Optional<Developer> findByEmailOrPhoneNumber(String email, String phoneNumber);
 
-    @Query(value = "SELECT COUNT FROM developers WHERE " +
+    @Query(value = "SELECT COUNT(*) > 0 FROM developers WHERE " +
             "email = :email OR phone_number = :phoneNumber", nativeQuery = true)
     public boolean existsByEmailOrPhoneNumber(@Param("email") String email, @Param("phoneNumber") String phoneNumber);
 

@@ -90,13 +90,13 @@ public interface DeveloperRepository extends JpaRepository<Developer, Long> {
      * @return
      */
 
-
     Optional<Developer> findByEmailOrPhoneNumber(String email, String phoneNumber);
 
     @Query(value = "SELECT COUNT(*) > 0 FROM developers WHERE " +
             "email = :email OR phone_number = :phoneNumber", nativeQuery = true)
     public boolean existsByEmailOrPhoneNumber(@Param("email") String email, @Param("phoneNumber") String phoneNumber);
 
+    public boolean existsByEmail(String email);
 
-
+    public boolean existsByPhoneNumber(String phoneNumber);
 }

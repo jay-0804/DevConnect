@@ -4,6 +4,8 @@ import com.devconnect.DevConnect.dto.developer.CreateDeveloperRequestDTO;
 import com.devconnect.DevConnect.dto.developer.DeveloperResponseDTO;
 import com.devconnect.DevConnect.dto.developer.PatchDeveloperRequestDTO;
 import com.devconnect.DevConnect.dto.developer.UpdateDeveloperRequestDTO;
+import com.devconnect.DevConnect.exception.DuplicateResourceException;
+import com.devconnect.DevConnect.exception.ResourceNotFoundException;
 import com.devconnect.DevConnect.model.Developer;
 import com.devconnect.DevConnect.repository.DeveloperRepository;
 import com.devconnect.DevConnect.service.DeveloperService;
@@ -45,11 +47,27 @@ public class DeveloperServiceImpl implements DeveloperService {
     @Override
     @Transactional
     public DeveloperResponseDTO getDeveloperByID(Long developerId) {
-        Optional<Developer> optionalDeveloper = developerRepository.findById(developerId);
-        if (optionalDeveloper.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Developer not found");
+//        try {
+//            Developer developer = developerRepository.getReferenceById(developerId);
+//
+//            System.out.println(developer.getSkills().size());
+//
+//            return DeveloperResponseDTO.from(developer);
+//        } catch (EntityNotFoundException e) {
+//            throw new ResourceNotFoundException(
+//                    "Developer",
+//                    "DeveloperId",
+//                    developerId
+//            );
+//        }
+
+        Optional<Developer> developer = developerRepository.findById(developerId);
+
+        if(developer.isPresent()) {
+            return DeveloperResponseDTO.from(developer.get());
         }
-        return DeveloperResponseDTO.from(optionalDeveloper.get());
+
+        throw new ResourceNotFoundException("Developer", "developerId", developerId);
     }
 
     @Override
@@ -76,7 +94,19 @@ public class DeveloperServiceImpl implements DeveloperService {
         String linkedInUrl = normalizeBlank(requestDTO.getLinkedInUrl());
 
         //Duplicate Check
-        checkDuplicateFields(null, requestDTO.getEmail(), requestDTO.getPhoneNumber(), githubUrl, linkedInUrl);
+        if(developerRepository.existsByEmail(requestDTO.getEmail())) {
+            throw new DuplicateResourceException(
+                    "Developer",
+                    "Email",
+                    requestDTO.getEmail());
+        }
+        if(developerRepository.existsByPhoneNumber(requestDTO.getPhoneNumber())) {
+            throw new DuplicateResourceException(
+                    "Developer",
+                    "Phone Number",
+                    requestDTO.getPhoneNumber());
+        }
+        checkDuplicateSocialUrls(null, githubUrl, linkedInUrl);
 
         Developer newDeveloper = new Developer();
         newDeveloper.setName(requestDTO.getName());
@@ -182,17 +212,21 @@ public class DeveloperServiceImpl implements DeveloperService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Phone number already registered");
         }
 
+        checkDuplicateSocialUrls(currentId, githubUrl, linkedInUrl);
+    }
+
+    private void checkDuplicateSocialUrls(Long currentId, String githubUrl, String linkedInUrl) {
         if (githubUrl != null) {
             Optional<Developer> byGithub = developerRepository.findByGithubInURL(githubUrl);
             if (byGithub.isPresent() && !byGithub.get().getDeveloperId().equals(currentId)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "GitHub username already registered");
+                throw new DuplicateResourceException("Developer", "GitHub URL", githubUrl);
             }
         }
 
         if (linkedInUrl != null) {
             Optional<Developer> byLinkedin = developerRepository.findByLinkedInURL(linkedInUrl);
             if (byLinkedin.isPresent() && !byLinkedin.get().getDeveloperId().equals(currentId)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "LinkedIn URL already registered");
+                throw new DuplicateResourceException("Developer", "LinkedIn URL", linkedInUrl);
             }
         }
     }
